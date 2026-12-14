@@ -223,9 +223,9 @@ func TestCreateStream_Cancel(t *testing.T) {
 		SliceByteCount:  testSlice,
 		NumParityShards: -1,
 		NumGoroutines:   1,
-		Delegate: progressFunc(func(done, total int) {
+		Delegate: progressFunc(func(done, total int64) {
 			reports++
-			if done == 5 {
+			if done >= 5*int64(testSlice) {
 				cancel()
 			}
 		}),
@@ -238,9 +238,9 @@ func TestCreateStream_Cancel(t *testing.T) {
 	assert.Empty(t, matches, "a cancelled create must leave no output")
 }
 
-type progressFunc func(done, total int)
+type progressFunc func(done, total int64)
 
-func (f progressFunc) OnProgress(done, total int) { f(done, total) }
+func (f progressFunc) OnProgress(done, total int64) { f(done, total) }
 
 // A failure in the middle of the write phase must remove the files written
 // so far: here the first volume path is pre-taken by a directory, so the

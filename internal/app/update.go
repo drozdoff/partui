@@ -41,6 +41,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// dropping the next tick ends the chain (see Model.spinCmd)
 		m.spinner, cmd = m.spinner.Update(msg)
 		if m.jobsActive() {
+			// the tick is also the render cadence of the progress rows:
+			// fresh snapshots, smoothed speed and ETA (plans/progress_ui.md §2)
+			m.sampleProgress()
 			cmds = append(cmds, cmd)
 		} else {
 			m.spinning = false

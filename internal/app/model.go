@@ -128,13 +128,22 @@ type Model struct {
 	spinner   spinner.Model
 	spinning  bool
 
+	// progress holds the smoothed progress views of the running tasks,
+	// sampled from app.progress on the spinner tick and rendered into the
+	// index rows (plans/progress_ui.md §2)
+	progress map[taskKey]progressView
+
 	width  int
 	height int
 }
 
 // NewModel creates a Model bound to the given App
 func NewModel(app *App) *Model {
-	return &Model{app: app, spinner: spinner.New(spinner.WithSpinner(spinner.Dot))}
+	return &Model{
+		app:      app,
+		spinner:  spinner.New(spinner.WithSpinner(spinner.Dot)),
+		progress: make(map[taskKey]progressView),
+	}
 }
 
 // jobsActive reports whether any background PAR2 task is running
@@ -247,7 +256,10 @@ func (m *Model) buildModelForDirectory(dir string) (tea.Cmd, error) {
 	m.fileList.SetFilterState(list.Unfiltered)
 	m.fileList.DisableQuitKeybindings()
 
-	// Populate indexList with existing .par2 index files
+	// Populate indexList with existing .par2 index files; running tasks of
+	// this directory (their .par2 may not exist on disk yet) are appended,
+	// so returning to a directory keeps them and their progress visible
+	indexItems = m.appendRunningTasks(indexItems, dir)
 	m.setIndexList(indexItems, "Index Files")
 
 	// Initialize bottom panel statistics

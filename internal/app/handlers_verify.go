@@ -47,6 +47,9 @@ func (m *Model) handleVerifyFinished(msg indexVerifyFinishedMsg) tea.Cmd {
 		}
 	})
 
+	// the row falls back to the usual meta at once
+	m.clearProgress(msg.dir, title)
+
 	// Update header statistics; one verification task is finished
 	taskDone(&m.verifying)
 	m.refreshStats()

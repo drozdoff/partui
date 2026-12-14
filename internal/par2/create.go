@@ -56,8 +56,9 @@ const writeBufferSize = 256 << 10
 // CreateDelegate receives progress reports from CreateStream.
 type CreateDelegate interface {
 	// OnProgress is called after every slice has been accumulated; ctx
-	// carries the cancellation.
-	OnProgress(done, total int)
+	// carries the cancellation. The units are bytes — done slices times
+	// the slice byte count (plans/progress_ui.md §3).
+	OnProgress(doneBytes, totalBytes int64)
 }
 
 // CreateOptions holds the options for a streaming create. The zero-value
@@ -234,7 +235,7 @@ func accumulateParity(ctx context.Context, sorted []*createFile, sliceByteCount,
 
 	report := func(done int) {
 		if dg != nil {
-			dg.OnProgress(done, totalSlices)
+			dg.OnProgress(int64(done)*int64(sliceByteCount), int64(totalSlices)*int64(sliceByteCount))
 		}
 	}
 

@@ -137,6 +137,15 @@ func (d indexListItemDelegate) Render(w io.Writer, m list.Model, idx int, item l
 
 	name := it.par2Filename
 	meta := it.desc
+	// a running task replaces the meta with its progress, degraded from the
+	// richest variant down until it fits (plans/progress_ui.md §4)
+	progress := false
+	queued := false
+	if pv, ok := d.parent.progressViewFor(it); ok {
+		meta = pickProgressMeta(progressMetaCandidates(pv), avail)
+		progress = true
+		queued = pv.snap.phase == phaseQueued
+	}
 	if meta != "" && utf8.RuneCountInString(name)+utf8.RuneCountInString(meta)+2 > avail {
 		// keep the meta visible, give the name the remaining space; when
 		// even a one-rune name does not fit, the meta is dropped
@@ -168,7 +177,13 @@ func (d indexListItemDelegate) Render(w io.Writer, m list.Model, idx int, item l
 	marker := indexMarkerStyle(it.status).Render("●")
 	metaPart := ""
 	if meta != "" {
-		metaPart = gap + styleDim.Render(meta)
+		// the progress meta carries the work color: it is the row's one
+		// live element; a queued task stays dim like the usual meta
+		metaStyle := styleDim
+		if progress && !queued {
+			metaStyle = styleWork
+		}
+		metaPart = gap + metaStyle.Render(meta)
 	}
 	io.WriteString(w, lipgloss.NewStyle().PaddingLeft(3).Render(marker+" "+name+metaPart))
 }

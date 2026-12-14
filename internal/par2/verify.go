@@ -187,8 +187,10 @@ type FileResult struct {
 // VerifyDelegate receives progress reports from VerifyStream.
 type VerifyDelegate interface {
 	// OnProgress is called whenever expected slices get resolved; ctx
-	// carries the cancellation.
-	OnProgress(done, total int)
+	// carries the cancellation. The units are bytes — slices times the
+	// slice byte count — so the UI can show human speeds
+	// (plans/progress_ui.md §3).
+	OnProgress(doneBytes, totalBytes int64)
 }
 
 // VerifyOptions holds the options for a streaming verify.
@@ -302,6 +304,12 @@ func (st *scanState) foundCount(fileIdx int) int {
 // (missing) can still gain cross-file marks afterwards.
 func (st *scanState) progress() (int, int) {
 	return min(st.done, st.total), st.total
+}
+
+// scanBytes projects the slice counters of the scan into bytes: the UI
+// reports speed and ETA in human units (plans/progress_ui.md §3).
+func scanBytes(done, total int, sliceByteCount int) (int64, int64) {
+	return int64(done) * int64(sliceByteCount), int64(total) * int64(sliceByteCount)
 }
 
 type scanOutcome struct {
@@ -543,7 +551,8 @@ func VerifyStream(ctx context.Context, indexPath string, dg VerifyDelegate) ([]F
 	}
 	if dg != nil {
 		done, total := st.progress()
-		dg.OnProgress(done, total)
+		doneB, totalB := scanBytes(done, total, meta.sliceByteCount)
+		dg.OnProgress(doneB, totalB)
 	}
 
 	return results, nil
@@ -561,7 +570,8 @@ func scanDataSet(ctx context.Context, meta *parSetMeta, basePath string, dg Veri
 			return
 		}
 		done, total := st.progress()
-		dg.OnProgress(done, total)
+		doneB, totalB := scanBytes(done, total, meta.sliceByteCount)
+		dg.OnProgress(doneB, totalB)
 	}
 
 	outcomes := make([]scanOutcome, len(meta.recoverySet))
@@ -588,4 +598,4 @@ func scanDataSet(ctx context.Context, meta *parSetMeta, basePath string, dg Veri
 
 type doNothingVerifyDelegate struct{}
 
-func (doNothingVerifyDelegate) OnProgress(done, total int) {}
+func (doNothingVerifyDelegate) OnProgress(doneBytes, totalBytes int64) {}

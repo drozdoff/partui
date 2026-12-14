@@ -444,24 +444,25 @@ type cancelOnFirstProgress struct {
 	cancel context.CancelFunc
 }
 
-func (c cancelOnFirstProgress) OnProgress(done, total int) {
+func (c cancelOnFirstProgress) OnProgress(done, total int64) {
 	if done > 0 {
 		c.cancel()
 	}
 }
 
-// the progress delegate sees a monotonic counter reaching the total
+// the progress delegate sees a monotonic counter reaching the total; the
+// units are bytes (plans/progress_ui.md §3)
 func TestVerifyStream_Progress(t *testing.T) {
 	dir := t.TempDir()
 	const size = 5 * testSlice
 	data := writeFixture(t, dir, "data.bin", size, 15)
 
 	var mu sync.Mutex
-	var reports [][2]int
-	dg := collectDelegate{fn: func(done, total int) {
+	var reports [][2]int64
+	dg := collectDelegate{fn: func(done, total int64) {
 		mu.Lock()
 		defer mu.Unlock()
-		reports = append(reports, [2]int{done, total})
+		reports = append(reports, [2]int64{done, total})
 	}}
 
 	results, err := VerifyStream(context.Background(), data+".par2", dg)
@@ -471,9 +472,9 @@ func TestVerifyStream_Progress(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	require.NotEmpty(t, reports)
-	total := expectedSliceCount(size)
+	total := int64(expectedSliceCount(size)) * testSlice
 	last := reports[len(reports)-1]
-	assert.Equal(t, [2]int{total, total}, last, "the last report must be complete")
+	assert.Equal(t, [2]int64{total, total}, last, "the last report must be complete")
 	for i, r := range reports {
 		assert.LessOrEqual(t, r[0], r[1])
 		if i > 0 {
@@ -483,7 +484,7 @@ func TestVerifyStream_Progress(t *testing.T) {
 }
 
 type collectDelegate struct {
-	fn func(done, total int)
+	fn func(done, total int64)
 }
 
-func (d collectDelegate) OnProgress(done, total int) { d.fn(done, total) }
+func (d collectDelegate) OnProgress(done, total int64) { d.fn(done, total) }

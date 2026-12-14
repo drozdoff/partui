@@ -41,6 +41,11 @@ type App struct {
 	// session, so navigation does not repeat the par2 IO (plan item 7.2)
 	par2Names *par2NameCache
 
+	// progress tracks the live progress of the launched tasks: the
+	// delegates write raw snapshots from the worker goroutines, the UI
+	// samples them on the spinner tick (plans/progress_ui.md §2)
+	progress *progressTracker
+
 	// program is assigned right after tea.NewProgram and before any
 	// goroutine is started, so no extra synchronization is needed
 	// (happens-before via goroutine start)
@@ -62,6 +67,7 @@ func NewApp(cfg config.Config, logger *slog.Logger) *App {
 		cancel:    cancel,
 		workers:   make(chan struct{}, cfg.MaxWorkers),
 		par2Names: newPar2NameCache(),
+		progress:  newProgressTracker(),
 	}
 }
 
@@ -149,7 +155,11 @@ func (a *App) createParFiles(dir string, title string, size uint64) {
 		SliceByteCount:  par2.CalculateBlockSize(size, uint64(a.cfg.Percentage)),
 		NumParityShards: -1,
 		NumGoroutines:   runtime.GOMAXPROCS(0),
-		Delegate:        createProgressLog{logger: a.logger, par2File: title + ".par2"},
+		Delegate: createProgressDelegate{
+			tracker: a.progress,
+			key:     newTaskKey(dir, title+".par2"),
+			logger:  a.logger,
+		},
 	}
 
 	err := a.par2.Create(a.ctx, parPath, []string{filePath}, options)
@@ -217,7 +227,11 @@ func (a *App) verifyParFiles(dir string, item indexListItem) {
 
 	parPath := filepath.Join(dir, item.par2Filename)
 	options := par2.VerifyOptions{
-		Delegate: verifyProgressLog{logger: a.logger, par2File: item.par2Filename},
+		Delegate: verifyProgressDelegate{
+			tracker: a.progress,
+			key:     newTaskKey(dir, item.par2Filename),
+			logger:  a.logger,
+		},
 	}
 	verifyRes, err := a.par2.Verify(a.ctx, parPath, options)
 
@@ -292,7 +306,11 @@ func (a *App) repairParFiles(dir string, item indexListItem) {
 
 	parPath := filepath.Join(dir, item.par2Filename)
 	options := par2.RepairOptions{
-		Delegate: repairProgressLog{logger: a.logger, par2File: item.par2Filename},
+		Delegate: repairProgressDelegate{
+			tracker: a.progress,
+			key:     newTaskKey(dir, item.par2Filename),
+			logger:  a.logger,
+		},
 	}
 	res, err := a.par2.Repair(a.ctx, parPath, options)
 

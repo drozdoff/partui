@@ -57,6 +57,9 @@ func (m *Model) handleRepairFinished(msg indexRepairFinishedMsg) tea.Cmd {
 		}
 	})
 
+	// the row falls back to the usual meta at once
+	m.clearProgress(msg.dir, title)
+
 	// Update header statistics; one repair task is finished
 	taskDone(&m.repairing)
 	m.refreshStats()

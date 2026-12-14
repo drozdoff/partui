@@ -35,6 +35,9 @@ func (m *Model) handleParCreateFinished(msg parCreateFinishedMsg) tea.Cmd {
 		ii.lastVerified = m.app.now()
 	})
 
+	// the row falls back to the usual meta at once
+	m.clearProgress(msg.dir, msg.title+".par2")
+
 	// Update header statistics; one creation task is finished
 	taskDone(&m.creating)
 	m.refreshStats()
@@ -55,6 +58,9 @@ func (m *Model) handleParCreateError(msg parCreateErrorMsg) tea.Cmd {
 		ii.status = index.StatusDamaged
 		ii.lastVerified = m.app.now()
 	})
+
+	// the row falls back to the usual meta at once
+	m.clearProgress(msg.dir, msg.title+".par2")
 
 	// Update header statistics; one creation task is finished
 	taskDone(&m.creating)

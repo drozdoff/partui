@@ -49,8 +49,9 @@ const maxRepairableShards = 4096
 
 // RepairDelegate receives progress reports from RepairStream.
 type RepairDelegate interface {
-	// OnScanProgress reports the verify-style scan of the data files.
-	OnScanProgress(done, total int)
+	// OnScanProgress reports the verify-style scan of the data files, in
+	// bytes (plans/progress_ui.md §3).
+	OnScanProgress(doneBytes, totalBytes int64)
 	// OnWriteProgress reports the reassembly of the damaged files, in
 	// files: done of total files have been rewritten.
 	OnWriteProgress(done, total int)
@@ -80,9 +81,9 @@ type RepairResult struct {
 // delegate's scan callback.
 type repairScanDelegate struct{ dg RepairDelegate }
 
-func (d repairScanDelegate) OnProgress(done, total int) {
+func (d repairScanDelegate) OnProgress(doneBytes, totalBytes int64) {
 	if d.dg != nil {
-		d.dg.OnScanProgress(done, total)
+		d.dg.OnScanProgress(doneBytes, totalBytes)
 	}
 }
 

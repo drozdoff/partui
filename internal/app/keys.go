@@ -166,6 +166,11 @@ func (m *Model) createSelected() tea.Cmd {
 				continue
 			}
 			if item.selected {
+				// a duplicate create of the same file is silently ignored
+				// (plans/progress_ui.md §2)
+				if !m.app.progress.add(newTaskKey(m.currentDir, item.title+".par2")) {
+					continue
+				}
 				item.processing = true
 				item.selected = false
 				m.fileList.SetItem(idx, item)
@@ -183,6 +188,11 @@ func (m *Model) createSelected() tea.Cmd {
 		}
 		// directories cannot be archived
 		if item.isDir {
+			return nil
+		}
+		// a duplicate create of the same file is silently ignored
+		// (plans/progress_ui.md §2)
+		if !m.app.progress.add(newTaskKey(m.currentDir, item.title+".par2")) {
 			return nil
 		}
 		item.processing = true
@@ -254,6 +264,11 @@ func (m *Model) verifySelected() tea.Cmd {
 			slog.String("par2_file", item.par2Filename))
 		return nil
 	}
+	// a duplicate launch of a running task is silently ignored: its
+	// progress row is already on the screen (plans/progress_ui.md §2)
+	if !m.app.progress.add(newTaskKey(item.dir, item.par2Filename)) {
+		return nil
+	}
 	item.status = index.StatusProcessing
 	item.desc = formatIndexMeta(item, m.indexListExpanded, m.app.now())
 	m.indexList.SetItem(m.indexList.Index(), item)
@@ -297,6 +312,11 @@ func (m *Model) repairSelected() tea.Cmd {
 	// a repair rewrites data files; overlapping it with a running verify
 	// (or another repair) of the same set would race on them
 	if item.status == index.StatusProcessing {
+		return nil
+	}
+	// a duplicate launch of a running task is silently ignored: its
+	// progress row is already on the screen (plans/progress_ui.md §2)
+	if !m.app.progress.add(newTaskKey(item.dir, item.par2Filename)) {
 		return nil
 	}
 	item.status = index.StatusProcessing
@@ -348,6 +368,10 @@ func (m *Model) rebuildIndexListAll() {
 		items[i] = indexItem
 	}
 
+	// running tasks have no database record yet (a create until it
+	// succeeds): synthesize their rows, or they vanish from the view
+	items = m.appendRunningTasks(items, "")
+
 	m.setIndexList(items, "All Indexes from Database (Press Esc to return)")
 }
 
@@ -362,7 +386,8 @@ func (m *Model) collapseIndexList() tea.Cmd {
 		return nil
 	}
 	scan := m.processIndexFiles(osFiles)
-	m.setIndexList(scan.items, "Index Files")
+	items := m.appendRunningTasks(scan.items, m.currentDir)
+	m.setIndexList(items, "Index Files")
 	if len(scan.pending) == 0 {
 		return nil
 	}

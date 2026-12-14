@@ -285,33 +285,35 @@ func TestRepairStream_EqGoparRepair(t *testing.T) {
 }
 
 // TestRepairStream_Progress pins the delegate contract: the scan phase
-// reports slice progress, the write phase reports rewritten files.
+// reports byte progress (plans/progress_ui.md §3), the write phase reports
+// rewritten files.
 func TestRepairStream_Progress(t *testing.T) {
 	dir := t.TempDir()
 	data := writeFixture(t, dir, "data.bin", 2*testSlice, 14)
 	corruptAt(t, data, 0)
 
-	var scanDone, scanTotal, writeDone, writeTotal int
+	var scanDone, scanTotal int64
+	var writeDone, writeTotal int
 	res, err := RepairStream(context.Background(), data+".par2", RepairOptions{
 		NumGoroutines: 1,
-		Delegate: probeDelegate{func(done, total int) { scanDone, scanTotal = done, total },
+		Delegate: probeDelegate{func(done, total int64) { scanDone, scanTotal = done, total },
 			func(done, total int) { writeDone, writeTotal = done, total }},
 	})
 	require.NoError(t, err)
 	require.Len(t, res.RepairedFiles, 1)
 
-	assert.Equal(t, 2, scanTotal, "the scan must report every slice of the set")
-	assert.Equal(t, 1, scanDone, "the corrupt slice never resolves")
+	assert.Equal(t, int64(2*testSlice), scanTotal, "the scan must report every slice of the set")
+	assert.Equal(t, int64(testSlice), scanDone, "the corrupt slice never resolves")
 	assert.Equal(t, 1, writeTotal)
 	assert.Equal(t, 1, writeDone)
 }
 
 type probeDelegate struct {
-	onScan func(done, total int)
+	onScan  func(done, total int64)
 	onWrite func(done, total int)
 }
 
-func (d probeDelegate) OnScanProgress(done, total int)  { d.onScan(done, total) }
+func (d probeDelegate) OnScanProgress(done, total int64)  { d.onScan(done, total) }
 func (d probeDelegate) OnWriteProgress(done, total int) { d.onWrite(done, total) }
 
 // TestRepairStream_LocationMap checks the cross-file relocation: the bytes
