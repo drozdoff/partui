@@ -453,13 +453,23 @@ func findListItem[T any](items []list.Item, title string, getTitle func(T) strin
 	return -1, zero
 }
 
-// updateIndexItem finds an index list entry by the par2 file name, applies
+// indexItemKey returns the identity of an index list entry: the pair of the
+// directory and the par2 file name. The file name alone is not unique — the
+// expanded list holds records of all directories and two of them may share
+// a name, so a lookup by name alone would hit the wrong record.
+func indexItemKey(dir, par2Filename string) string {
+	return dir + "\x00" + par2Filename
+}
+
+// updateIndexItem finds an index list entry by the directory and the par2
+// file name — the unique key of the record, see indexItemKey — applies
 // mutate, recomputes the description from the updated fields and repaints
 // the list. It reports whether the entry was found — it may be gone if the
 // directory changed while the task was running. The description is
 // recomputed after the mutation because it renders the status text.
-func (m *Model) updateIndexItem(par2Filename string, mutate func(*indexListItem)) bool {
-	idx, item := findListItem(m.indexList.Items(), par2Filename, func(it indexListItem) string { return it.par2Filename })
+func (m *Model) updateIndexItem(dir, par2Filename string, mutate func(*indexListItem)) bool {
+	idx, item := findListItem(m.indexList.Items(), indexItemKey(dir, par2Filename),
+		func(it indexListItem) string { return indexItemKey(it.dir, it.par2Filename) })
 	if idx == -1 {
 		return false
 	}

@@ -176,7 +176,7 @@ func (m *Model) handleArchivedLoaded(msg archivedLoadedMsg) tea.Cmd {
 			// index item updates are skipped there; the corrected values
 			// appear when the list is collapsed back and rebuilt
 			if !m.indexListExpanded && !res.storedAt.IsZero() {
-				m.updateIndexItem(res.par2Filename, func(ii *indexListItem) {
+				m.updateIndexItem(msg.dir, res.par2Filename, func(ii *indexListItem) {
 					ii.lastVerified = res.storedAt
 				})
 			}
@@ -190,7 +190,8 @@ func (m *Model) handleArchivedLoaded(msg archivedLoadedMsg) tea.Cmd {
 		// the full reason went to the log at parse time; the item shows the
 		// compressed one. updateIndexItem is not used because it would
 		// overwrite the custom description with the standard rendering
-		idx, item := findListItem(m.indexList.Items(), res.par2Filename, func(it indexListItem) string { return it.par2Filename })
+		idx, item := findListItem(m.indexList.Items(), indexItemKey(msg.dir, res.par2Filename),
+			func(it indexListItem) string { return indexItemKey(it.dir, it.par2Filename) })
 		if idx >= 0 {
 			item.status = index.StatusUnverifiable
 			item.desc = "не удалось прочитать: " + shortReason(res.err.Error())

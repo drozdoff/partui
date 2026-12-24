@@ -29,8 +29,10 @@ func (m *Model) handleParCreateFinished(msg parCreateFinishedMsg) tea.Cmd {
 		fi.archive = true
 	})
 
-	// mark the index entry as completed
-	m.updateIndexItem(msg.title+".par2", func(ii *indexListItem) {
+	// mark the index entry as completed (found by the dir+name pair — the
+	// expanded list may hold records of several directories with the same
+	// file name)
+	m.updateIndexItem(msg.dir, msg.title+".par2", func(ii *indexListItem) {
 		ii.status = index.StatusOK
 		ii.lastVerified = m.app.now()
 	})
@@ -54,7 +56,7 @@ func (m *Model) handleParCreateError(msg parCreateErrorMsg) tea.Cmd {
 		fi.processing = false
 	})
 
-	m.updateIndexItem(msg.title+".par2", func(ii *indexListItem) {
+	m.updateIndexItem(msg.dir, msg.title+".par2", func(ii *indexListItem) {
 		ii.status = index.StatusDamaged
 		ii.lastVerified = m.app.now()
 	})

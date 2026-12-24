@@ -669,7 +669,7 @@ func TestModel_UpdateIndexItem(t *testing.T) {
 		indexListItem{par2Filename: "a.par2", dir: "/d", status: index.StatusProcessing},
 	})
 
-	assert.True(t, m.updateIndexItem("a.par2", func(ii *indexListItem) {
+	assert.True(t, m.updateIndexItem("/d", "a.par2", func(ii *indexListItem) {
 		ii.status = index.StatusOK
 		ii.lastVerified = fixed
 	}))
@@ -678,5 +678,39 @@ func TestModel_UpdateIndexItem(t *testing.T) {
 	assert.Equal(t, index.StatusOK, it.status)
 	assert.Equal(t, "just now", it.desc)
 
-	assert.False(t, m.updateIndexItem("missing.par2", func(ii *indexListItem) {}))
+	assert.False(t, m.updateIndexItem("/d", "missing.par2", func(ii *indexListItem) {}),
+		"a missing file name is not found")
+	assert.False(t, m.updateIndexItem("/other", "a.par2", func(ii *indexListItem) {}),
+		"the same file name in another directory is not the same record")
+}
+
+// Regression: two index records of different directories may share a file
+// name — the unique key of a record is the dir+name pair. A verify result
+// must update exactly the record it was run for, not the first entry with
+// a matching name.
+func TestUpdate_VerifyFinished_SameNameDifferentDirs_UpdatesRightRecord(t *testing.T) {
+	fixed := time.Unix(1700000000, 0)
+	m := newTestModel()
+	m.app.clock = func() time.Time { return fixed }
+	m.indexListExpanded = true
+
+	m.indexList.SetItems([]list.Item{
+		indexListItem{par2Filename: "same.par2", dir: "/mnt/a", status: index.StatusProcessing},
+		indexListItem{par2Filename: "same.par2", dir: "/mnt/b", status: index.StatusProcessing},
+	})
+
+	_, _ = m.Update(indexVerifyFinishedMsg{
+		dir:          "/mnt/b",
+		par2Filename: "same.par2",
+		status:       index.StatusOK,
+	})
+
+	first := m.indexList.Items()[0].(indexListItem)
+	second := m.indexList.Items()[1].(indexListItem)
+	assert.Equal(t, index.StatusProcessing, first.status,
+		"the /mnt/a record must keep its processing status")
+	assert.Equal(t, index.StatusOK, second.status,
+		"the /mnt/b record must receive the result")
+	assert.Equal(t, "/mnt/b · just now", second.desc,
+		"the description is recomputed in the expanded rendering")
 }

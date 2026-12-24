@@ -39,8 +39,10 @@ func (m *Model) handleVerifyFinished(msg indexVerifyFinishedMsg) tea.Cmd {
 
 	// The entry may be gone if the directory changed while the
 	// verification was running; StatusMissing keeps the old LastVerified —
-	// the index was not actually verified
-	m.updateIndexItem(title, func(ii *indexListItem) {
+	// the index was not actually verified. The entry is found by the
+	// dir+name pair: the expanded list may hold records of several
+	// directories with the same file name.
+	m.updateIndexItem(msg.dir, title, func(ii *indexListItem) {
 		ii.status = msg.status
 		if msg.status != index.StatusMissing {
 			ii.lastVerified = m.app.now()
